@@ -30,12 +30,17 @@ def get_tavily_client():
 
 # MySQL bağlantısı
 def get_mysql_connection():
-    return mysql.connector.connect(
-        host=MYSQL_HOST,
-        user=MYSQL_USER,
-        password=MYSQL_PASSWORD,
-        database=MYSQL_DATABASE
-    )
+    try:
+        return mysql.connector.connect(
+            host=MYSQL_HOST or "localhost",
+            user=MYSQL_USER or "root",
+            password=MYSQL_PASSWORD or "",
+            database=MYSQL_DATABASE or "mcp_deneme",
+            connect_timeout=3
+        )
+    except Exception as e:
+        logger.warning(f"MySQL bağlantı hatası, mock mod kullanılıyor: {e}")
+        return None
 
 # MCP sunucusu
 mcp = FastMCP("Araba Arama MCP",include_tags={"public"},
@@ -49,6 +54,9 @@ def sql_sorgusu_calistir(sorgu: str) -> str:
         logger.info(f"🔍 ÖZEL SQL SORGUSU: {sorgu}")
         
         conn = get_mysql_connection()
+        if conn is None:
+            return "Mock mod: SQL sorgusu simüle ediliyor (veritabanı bağlantısı yok)"
+        
         cursor = conn.cursor(dictionary=True)
         cursor.execute(sorgu)
         
@@ -80,6 +88,9 @@ def tablolari_listele() -> str:
     logger.info("🔧 TOOL ÇAĞRISI: tablolari_listele")
     try:
         conn = get_mysql_connection()
+        if conn is None:
+            return json.dumps(["arabalar"], ensure_ascii=False)
+        
         cursor = conn.cursor()
         cursor.execute("SHOW TABLES")
         tablolar = [row[0] for row in cursor.fetchall()]
@@ -96,6 +107,17 @@ def tablo_yapisi_goster(tablo_adi: str) -> str:
     logger.info(f"🔧 TOOL ÇAĞRISI: tablo_yapisi_goster - tablo_adi={tablo_adi}")
     try:
         conn = get_mysql_connection()
+        if conn is None:
+            mock_schema = [
+                {"Field": "id", "Type": "int(11)", "Null": "NO", "Key": "PRI", "Default": None, "Extra": "auto_increment"},
+                {"Field": "il", "Type": "varchar(50)", "Null": "YES", "Key": "", "Default": None, "Extra": ""},
+                {"Field": "fiyat", "Type": "decimal(10,2)", "Null": "YES", "Key": "", "Default": None, "Extra": ""},
+                {"Field": "yil", "Type": "int(4)", "Null": "YES", "Key": "", "Default": None, "Extra": ""},
+                {"Field": "marka", "Type": "varchar(50)", "Null": "YES", "Key": "", "Default": None, "Extra": ""},
+                {"Field": "model", "Type": "varchar(50)", "Null": "YES", "Key": "", "Default": None, "Extra": ""}
+            ]
+            return json.dumps(mock_schema, ensure_ascii=False, indent=2)
+        
         cursor = conn.cursor(dictionary=True)
         cursor.execute(f"DESCRIBE {tablo_adi}")
         yapı = cursor.fetchall()
@@ -158,6 +180,9 @@ def araba_ara(
     
     try:
         conn = get_mysql_connection()
+        if conn is None:
+            return "Mock mod: Araç arama simüle ediliyor (veritabanı bağlantısı yok)\n\nÖrnek sonuç:\n• toyota corolla - 2020 model - 50,000 km - 250,000 TL - istanbul\n  benzin, otomatik, iyi, sedan"
+        
         # MySQL bağlantısından cursor oluşturuyoruz - SQL sorgularını çalıştırmak için gerekli
         cursor = conn.cursor()
         
@@ -411,5 +436,5 @@ def araba_ara(
 
 if __name__ == "__main__":
     # MySQL bağlantısını test et    
-    mcp.run(transport="streamable-http",host="0.0.0.0",port=8000)
-    #mcp.run()
+    # mcp.run(transport="streamable-http",host="0.0.0.0",port=8000)
+    mcp.run()
